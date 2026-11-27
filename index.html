@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10131c">
+<meta name="robots" content="noindex">
+<title>Werwolf-Spielleiter</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); -webkit-text-size-adjust: 100%; }
+body { margin: 0; }
+img, svg { max-width: 100%; }
+[hidden] { display: none !important; }
+</style><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+/* Layout: eine schmale Spalte wie ein Spielkartenstapel; Nacht-Look (bewusst nur dunkel). */
+:root {
+  --nacht: #10131c;        /* Grund */
+  --nacht-2: #181c29;      /* Flächen */
+  --linie: #2c3245;        /* Trennlinien */
+  --mond: #ebe3cc;         /* Text, Pergament */
+  --mond-dim: #a9a593;     /* Nebentext */
+  --gold: #d6ad5c;         /* Dorf / Akzent */
+  --blut: #c4443a;         /* Werwölfe */
+  --rosa: #d77a95;         /* Verliebte */
+  --tinte: #141210;        /* QR-Module */
+  --f-display: "IM Fell English SC", "Iowan Old Style", Georgia, serif;
+  --f-titel: "IM Fell English", "Iowan Old Style", Georgia, serif;
+  --f-text: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--nacht);
+  background-image: radial-gradient(120% 60% at 50% -10%, #1f2538 0%, var(--nacht) 60%);
+  background-attachment: fixed;
+  color: var(--mond);
+  font: 400 1.0625rem/1.5 var(--f-text);
+}
+.wrap {
+  max-width: 34rem; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 1.25rem 3rem;
+  display: flex; flex-direction: column; gap: 1.25rem;
+}
+h1, h2, h3 { margin: 0; font-weight: 400; text-wrap: balance; }
+p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.label { font: 700 0.75rem/1 var(--f-text); letter-spacing: 0.14em; text-transform: uppercase; color: var(--mond-dim); }
+
+/* Kopf */
+.kopf { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.marke { display: flex; align-items: center; gap: 0.6rem; }
+.marke h1 { font: 400 1.6rem/1 var(--f-display); letter-spacing: 0.02em; }
+.mond { width: 1.9rem; height: 1.9rem; flex: none; }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--linie); border-radius: 999px; padding: 3px; background: var(--nacht-2); }
+.tabs button { border: 0; background: none; padding: 0.55rem 0.4rem; border-radius: 999px; font-weight: 500; color: var(--mond-dim); font-size: 0.95rem; }
+.tabs button[aria-selected="true"] { background: var(--mond); color: var(--nacht); }
+.tabs button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* Allgemeine Bausteine */
+.feld { background: var(--nacht-2); border: 1px solid var(--linie); border-radius: 14px; padding: 1rem; display: flex; flex-direction: column; gap: 0.85rem; }
+.knopf { border: 1px solid var(--linie); background: var(--nacht-2); border-radius: 12px; padding: 0.8rem 1rem; font-weight: 700; }
+.knopf.haupt { background: var(--gold); border-color: var(--gold); color: var(--nacht); }
+.knopf.haupt:disabled { background: var(--linie); border-color: var(--linie); color: var(--mond-dim); cursor: not-allowed; }
+.knopf.leise { background: none; }
+.knopf.gefahr { border-color: var(--blut); color: var(--blut); background: none; }
+.reihe { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.reihe > .knopf { flex: 1 1 8rem; }
+.hinweis { color: var(--mond-dim); font-size: 0.95rem; }
+.fehler { color: var(--blut); font-weight: 500; }
+
+/* Stepper */
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--linie); border-radius: 10px; overflow: hidden; flex: none; }
+.stepper button { width: 2.6rem; height: 2.6rem; border: 0; background: none; font-size: 1.3rem; line-height: 1; }
+.stepper button:disabled { opacity: 0.3; cursor: not-allowed; }
+.stepper output { min-width: 2.2rem; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Rollenliste im Setup */
+.spielerzahl { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.spielerzahl strong { font: 400 1.5rem/1.1 var(--f-titel); }
+.rollen { display: flex; flex-direction: column; }
+.rolle-zeile { display: flex; align-items: center; gap: 0.8rem; padding-block: 0.7rem; border-top: 1px solid var(--linie); }
+.rolle-zeile:first-child { border-top: 0; }
+.rolle-zeile .text { flex: 1; min-width: 0; }
+.rolle-zeile .name { font: 400 1.2rem/1.2 var(--f-titel); }
+.rolle-zeile .kurz { color: var(--mond-dim); font-size: 0.9rem; }
+.punkt { width: 0.65rem; height: 0.65rem; border-radius: 50%; flex: none; background: var(--gold); }
+.punkt.wolf { background: var(--blut); }
+.summe { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-variant-numeric: tabular-nums; }
+
+/* Verteilen */
+.verteil { align-items: center; text-align: center; }
+.verteil h2 { font: 400 1.7rem/1.15 var(--f-titel); }
+.qr-karte { background: var(--mond); border-radius: 16px; padding: 14px; width: min(100%, 19rem); aspect-ratio: 1; max-width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,0.45); }
+.qr-karte svg { display: block; width: 100%; height: 100%; }
+.fortschritt { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.fortschritt span { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--linie); }
+.fortschritt span.fertig { background: var(--gold); }
+.fortschritt span.jetzt { background: var(--mond); transform: scale(1.3); }
+.spickzettel { font-size: 0.95rem; color: var(--mond-dim); }
+.spickzettel strong { color: var(--mond); font-weight: 700; }
+.link-text { font-size: 0.8rem; color: var(--mond-dim); word-break: break-all; }
+
+/* Spielleitung */
+.lage { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+.lage div { background: var(--nacht-2); border: 1px solid var(--linie); border-radius: 12px; padding: 0.7rem; text-align: center; }
+.lage b { display: block; font: 400 1.9rem/1 var(--f-titel); font-variant-numeric: tabular-nums; }
+.lage .wolf b { color: var(--blut); }
+.lage .dorf b { color: var(--gold); }
+.sitz { display: flex; align-items: center; gap: 0.6rem; padding-block: 0.55rem; border-top: 1px solid var(--linie); }
+.sitz:first-child { border-top: 0; }
+.sitz .nr { width: 1.6rem; color: var(--mond-dim); font-variant-numeric: tabular-nums; flex: none; }
+.sitz input { flex: 1; min-width: 0; background: none; border: 0; border-bottom: 1px dashed var(--linie); color: var(--mond); font: inherit; padding: 0.25rem 0; }
+.chip { font-size: 0.85rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 999px; border: 1px solid var(--gold); color: var(--gold); white-space: nowrap; flex: none; }
+.chip.wolf { border-color: var(--blut); color: var(--blut); }
+.sitz.tot .chip, .sitz.tot input { opacity: 0.4; text-decoration: line-through; }
+.lebt { border: 1px solid var(--linie); background: none; border-radius: 8px; padding: 0.3rem 0.5rem; font-size: 0.85rem; flex: none; width: 4.2rem; }
+.sitz.tot .lebt { border-color: var(--blut); color: var(--blut); }
+.ablauf { margin: 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 0.7rem; }
+.ablauf li { counter-increment: s; display: grid; grid-template-columns: 1.8rem 1fr; gap: 0.5rem; }
+.ablauf li::before { content: counter(s); font: 400 1.3rem/1.2 var(--f-titel); color: var(--gold); }
+.ablauf b { font-weight: 700; }
+.ablauf .sag { display: block; font-style: italic; font-family: var(--f-titel); color: var(--mond-dim); }
+.segment { display: inline-flex; border: 1px solid var(--linie); border-radius: 10px; overflow: hidden; }
+.segment button { border: 0; background: none; padding: 0.45rem 0.8rem; font-size: 0.9rem; color: var(--mond-dim); }
+.segment button[aria-pressed="true"] { background: var(--linie); color: var(--mond); }
+
+/* Spieler-Ansicht: die Rollenkarte */
+.spieler { min-height: 100%; }
+.karte { position: relative; border-radius: 22px; border: 1px solid var(--linie); background: linear-gradient(180deg, #1d2232, var(--nacht-2)); padding: 1.6rem 1.25rem 1.4rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.9rem; overflow: hidden; }
+.karte::after { content: ""; position: absolute; inset: 8px; border: 1px solid rgba(235, 227, 204, 0.12); border-radius: 16px; pointer-events: none; }
+.karte .team { font: 700 0.75rem/1 var(--f-text); letter-spacing: 0.18em; text-transform: uppercase; padding: 0.4rem 0.7rem; border-radius: 999px; border: 1px solid currentColor; }
+.karte .rollenname { font: 400 clamp(2.8rem, 13vw, 4.2rem)/1 var(--f-display); letter-spacing: 0.01em; }
+.karte .leitsatz { font: italic 400 1.2rem/1.35 var(--f-titel); color: var(--mond-dim); max-width: 26rem; }
+.karte.wolf .team, .karte.wolf .rollenname { color: var(--blut); }
+.karte.dorf .team { color: var(--gold); }
+.sigel { width: 6.5rem; height: 6.5rem; }
+.abschnitte { display: flex; flex-direction: column; gap: 1rem; }
+.abschnitt h3 { font: 400 1.35rem/1.2 var(--f-titel); color: var(--gold); margin-bottom: 0.35rem; }
+.wolfseite .abschnitt h3 { color: var(--blut); }
+.abschnitt ul { margin: 0; padding-left: 1.15rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.abschnitt li::marker { color: var(--mond-dim); }
+.verdeckt { border-radius: 22px; border: 1px dashed var(--linie); background: var(--nacht-2); padding: 3rem 1.25rem; display: flex; flex-direction: column; align-items: center; gap: 1rem; text-align: center; width: 100%; }
+.verdeckt .rollenname { font: 400 2rem/1.1 var(--f-display); }
+.meta { display: flex; justify-content: space-between; gap: 1rem; color: var(--mond-dim); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+
+.bestaetigen { border: 1px solid var(--blut); border-radius: 12px; padding: 0.9rem; display: flex; flex-direction: column; gap: 0.7rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .karte { animation: auf 0.5s ease-out; }
+  @keyframes auf { from { transform: rotateY(70deg) scale(0.96); opacity: 0.2; } to { transform: none; opacity: 1; } }
+  .fortschritt span { transition: transform 0.2s, background 0.2s; }
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+/* ---------- Link zum Spiel ----------
+   Die QR-Codes zeigen auf diese Adresse plus "#<code>".
+   Leer lassen, dann wird die aktuelle Adresse benutzt (für eigenes Hosting). */
+const SPIEL_URL = "";
+
+/* ---------- Rollen ---------- */
+const ROLLEN = [
+  {
+    id: "werwolf", name: "Werwolf", team: "wolf", teamName: "Die Werwölfe",
+    kurz: "Frisst nachts gemeinsam mit dem Rudel",
+    leitsatz: "Nachts jagst du, am Tag lügst du.",
+    aufgabe: [
+      "Wenn der Moderator die Werwölfe weckt, öffnest du die Augen und erkennst deine Mitwölfe.",
+      "Einigt euch ohne ein Wort, nur durch Zeigen, auf ein Opfer. Der Moderator merkt es sich.",
+      "Am Tag spielst du einen harmlosen Dorfbewohner, diskutierst mit und stimmst mit ab."
+    ],
+    achten: [
+      "Keine Geräusche in der Nacht. Kein Rascheln, kein Flüstern, kein Kichern.",
+      "Schau deine Mitwölfe am Tag nicht auffällig an und verteidige sie nicht zu deutlich.",
+      "Lenke den Verdacht auf andere, aber wirf nicht als Erster mit Anschuldigungen um dich.",
+      "Pass auf Seherin und Hexe auf: Wer zu viel weiß, sollte euer nächstes Opfer sein."
+    ],
+    sieg: "Ihr gewinnt, wenn alle Dorfbewohner ausgeschieden sind."
+  },
+  {
+    id: "dorf", name: "Dorfbewohner", team: "dorf", teamName: "Das Dorf",
+    kurz: "Keine Fähigkeit, aber eine Stimme",
+    leitsatz: "Deine Waffe ist dein Verstand und deine Stimme.",
+    aufgabe: [
+      "Nachts hältst du die ganze Zeit die Augen geschlossen.",
+      "Am Tag diskutierst du mit: Wer verhält sich seltsam? Wer lenkt ab?",
+      "Bei der Abstimmung zeigst du auf die Person, die du für einen Werwolf hältst."
+    ],
+    achten: [
+      "Achte auf Kleinigkeiten: Wer hat nachts geraschelt? Wer verteidigt wen auffällig?",
+      "Lass dich nicht von der lautesten Stimme treiben. Werwölfe reden gern viel.",
+      "Gib nicht vor, eine Sonderrolle zu haben. Das verwirrt vor allem dein eigenes Team."
+    ],
+    sieg: "Ihr gewinnt, wenn alle Werwölfe ausgeschieden sind."
+  },
+  {
+    id: "seherin", name: "Seherin", team: "dorf", teamName: "Das Dorf",
+    kurz: "Prüft jede Nacht eine Person",
+    leitsatz: "Jede Nacht lüftest du ein Geheimnis.",
+    aufgabe: [
+      "Jede Nacht weckt dich der Moderator. Zeige still auf eine Person, deren Rolle du prüfen willst.",
+      "Der Moderator zeigt dir mit dem Daumen: nach unten heißt Werwolf, nach oben heißt kein Werwolf.",
+      "Am Tag nutzt du dein Wissen, um die Abstimmung in die richtige Richtung zu lenken."
+    ],
+    achten: [
+      "Verrate nicht zu früh, dass du die Seherin bist. Sonst fressen dich die Werwölfe in der nächsten Nacht.",
+      "Merk dir genau, wen du schon geprüft hast und was herauskam.",
+      "Hast du einen Werwolf sicher erkannt, kann es sich lohnen, dich zu zeigen und ihn zu entlarven."
+    ],
+    sieg: "Du gewinnst mit dem Dorf, wenn alle Werwölfe ausgeschieden sind."
+  },
+  {
+    id: "hexe", name: "Hexe", team: "dorf", teamName: "Das Dorf",
+    kurz: "Ein Heiltrank, ein Gifttrank",
+    leitsatz: "Zwei Tränke. Leben oder Tod, je einmal.",
+    aufgabe: [
+      "Du wachst jede Nacht nach den Werwölfen auf. Der Moderator zeigt dir, wen sie gefressen haben.",
+      "Heiltrank: Du kannst dieses Opfer retten. Nicken, wenn ja, Kopfschütteln, wenn nein.",
+      "Gifttrank: Du kannst zusätzlich eine beliebige Person töten. Zeige auf sie oder verzichte.",
+      "Jeder Trank wirkt nur ein einziges Mal im ganzen Spiel. Du darfst beide in derselben Nacht nutzen."
+    ],
+    achten: [
+      "Spar dir den Heiltrank nicht ewig auf. Ein geretteter Spieler kann das Spiel drehen.",
+      "Setz das Gift nur ein, wenn du dir ziemlich sicher bist. Ein toter Dorfbewohner hilft den Wölfen.",
+      "Ob du dich selbst heilen darfst, legt der Moderator vor dem Spiel fest. Frag vorher nach."
+    ],
+    sieg: "Du gewinnst mit dem Dorf, wenn alle Werwölfe ausgeschieden sind."
+  },
+  {
+    id: "jaeger", name: "Jäger", team: "dorf", teamName: "Das Dorf",
+    kurz: "Schießt beim Ausscheiden zurück",
+    leitsatz: "Wenn du fällst, fällst du nicht allein.",
+    aufgabe: [
+      "Nachts schläfst du wie alle Dorfbewohner.",
+      "Scheidest du aus, egal ob nachts oder durch die Abstimmung, schießt du sofort: Zeige auf eine Person, sie scheidet mit dir aus.",
+      "Bis dahin diskutierst und stimmst du ganz normal mit."
+    ],
+    achten: [
+      "Merk dir die ganze Zeit, wen du am meisten verdächtigst. Dein Schuss kommt plötzlich.",
+      "Du musst deinen Schuss abgeben, auch wenn du dir nicht sicher bist. Triff eine gute Wahl.",
+      "Dich zu zeigen, kann die Werwölfe abschrecken, macht dich aber auch zum Ziel."
+    ],
+    sieg: "Du gewinnst mit dem Dorf, wenn alle Werwölfe ausgeschieden sind."
+  },
+  {
+    id: "amor", name: "Amor", team: "dorf", teamName: "Das Dorf",
+    kurz: "Verbindet in Nacht 1 zwei Verliebte",
+    leitsatz: "Ein Pfeil, zwei Herzen, ein Schicksal.",
+    aufgabe: [
+      "Nur in der ersten Nacht weckt dich der Moderator. Zeige auf zwei Personen. Sie sind ab jetzt verliebt. Du darfst dich auch selbst wählen.",
+      "Danach spielst du wie ein normaler Dorfbewohner weiter.",
+      "Die Verliebten erfahren voneinander. Stirbt einer der beiden, stirbt der andere sofort vor Kummer."
+    ],
+    achten: [
+      "Sind ein Werwolf und ein Dorfbewohner verliebt, spielen beide nur noch füreinander. Sie gewinnen, wenn sie als Letzte übrig sind.",
+      "Verrate nicht, wen du verkuppelt hast. Sonst können die Werwölfe zwei auf einen Streich erwischen."
+    ],
+    sieg: "Du gewinnst mit dem Dorf, wenn alle Werwölfe ausgeschieden sind."
+  },
+  {
+    id: "beschuetzer", name: "Beschützer", team: "dorf", teamName: "Das Dorf",
+    kurz: "Schützt jede Nacht eine Person",
+    leitsatz: "Unter deinem Schild stirbt heute Nacht niemand.",
+    aufgabe: [
+      "Jede Nacht weckt dich der Moderator vor den Werwölfen. Zeige auf eine Person, die du beschützt.",
+      "Wollen die Werwölfe genau diese Person fressen, überlebt sie die Nacht.",
+      "Du darfst dich auch selbst beschützen."
+    ],
+    achten: [
+      "Du darfst nicht zwei Nächte hintereinander dieselbe Person schützen.",
+      "Hat sich die Seherin am Tag gezeigt, ist sie das wahrscheinlichste Opfer. Schütze sie.",
+      "Verrate deine Rolle nicht. Ohne dich ist das Dorf nachts schutzlos."
+    ],
+    sieg: "Du gewinnst mit dem Dorf, wenn alle Werwölfe ausgeschieden sind."
+  }
+];
+const ROLLE = Object.fromEntries(ROLLEN.map(r => [r.id, r]));
+
+const FUER_ALLE = [
+  "Nachts: Augen zu, still sein, nur aufwachen, wenn der Moderator deine Rolle ruft.",
+  "Zeige niemandem dein Display und sag nie direkt, was darauf steht.",
+  "Am Tag scheidet aus, wer bei der Abstimmung die meisten Stimmen bekommt.",
+  "Ausgeschiedene schweigen bis zum Spielende und geben keine Hinweise mehr."
+];
+
+/* ---------- Code im Link: #w + Spiel-ID (2) + Platz/Rolle (3), base36 ---------- */
+function schluessel(gid) { return (Math.imul(gid + 7, 2654435761) >>> 0) % 46656; }
+function kodieren(gid, platz, rollenIndex) {
+  const wert = (platz * 32 + rollenIndex + schluessel(gid)) % 46656;
+  return "w" + gid.toString(36).padStart(2, "0") + wert.toString(36).padStart(3, "0");
+}
+function dekodieren(code) {
+  const m = /^w([0-9a-z]{2})([0-9a-z]{3})$/.exec(code || "");
+  if (!m) return null;
+  const gid = parseInt(m[1], 36);
+  const wert = (parseInt(m[2], 36) - schluessel(gid) + 46656) % 46656;
+  const rolle = ROLLEN[wert % 32];
+  if (!rolle) return null;
+  return { gid, platz: Math.floor(wert / 32), rolle };
+}
+function spielName(gid) { return gid.toString(36).padStart(2, "0").toUpperCase(); }
+function linkFuer(code) {
+  const basis = SPIEL_URL || location.href.split("#")[0];
+  return basis + "#" + code;
+}
+
+/* ---------- Zustand (nur Moderator) ---------- */
+const SPEICHER = "werwolf-spielleiter-v1";
+function empfehlung(n) {
+  const z = Object.fromEntries(ROLLEN.map(r => [r.id, 0]));
+  z.werwolf = n <= 6 ? 1 : n <= 9 ? 2 : n <= 13 ? 3 : n <= 17 ? 4 : 5;
+  if (n >= 5) z.seherin = 1;
+  if (n >= 6) z.hexe = 1;
+  if (n >= 7) z.jaeger = 1;
+  if (n >= 8) z.amor = 1;
+  if (n >= 10) z.beschuetzer = 1;
+  z.dorf = n - Object.values(z).reduce((a, b) => a + b, 0);
+  return z;
+}
+function neuerZustand() {
+  return { ansicht: "rollen", spieler: 8, zahl: empfehlung(8), spiel: null, nacht1: true, neuBestaetigen: false };
+}
+function laden() {
+  try { const s = JSON.parse(localStorage.getItem(SPEICHER)); if (s && s.zahl) return Object.assign(neuerZustand(), s, { neuBestaetigen: false }); } catch (e) {}
+  return neuerZustand();
+}
+function sichern() { try { localStorage.setItem(SPEICHER, JSON.stringify(zustand)); } catch (e) {} }
+
+let zustand;
+const app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const summe = () => Object.values(zustand.zahl).reduce((a, b) => a + b, 0);
+
+function zufall(n) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+function spielStarten() {
+  const stapel = [];
+  ROLLEN.forEach((r, i) => { for (let k = 0; k < zustand.zahl[r.id]; k++) stapel.push(i); });
+  for (let i = stapel.length - 1; i > 0; i--) { const j = zufall(i + 1); [stapel[i], stapel[j]] = [stapel[j], stapel[i]]; }
+  zustand.spiel = {
+    gid: zufall(1296),
+    sitze: stapel.map(i => ({ rolle: i, name: "", tot: false })),
+    aktuell: 0,
+    spicken: false
+  };
+  zustand.ansicht = "verteilen";
+}
+
+/* ---------- Grafik ---------- */
+function mondSvg(farbe) {
+  return `<svg class="mond" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="${farbe}"/><circle cx="27" cy="15" r="13" fill="var(--nacht)"/></svg>`;
+}
+function sigelSvg(rolle) {
+  const farbe = rolle.team === "wolf" ? "var(--blut)" : "var(--gold)";
+  const motive = {
+    werwolf: `<path d="M30 70 L38 34 L48 52 L50 30 L52 52 L62 34 L70 70 Z" fill="${farbe}"/>`,
+    dorf: `<path d="M30 70 V48 L50 32 L70 48 V70 Z" fill="none" stroke="${farbe}" stroke-width="3"/><rect x="45" y="56" width="10" height="14" fill="${farbe}"/>`,
+    seherin: `<path d="M24 50 Q50 26 76 50 Q50 74 24 50 Z" fill="none" stroke="${farbe}" stroke-width="3"/><circle cx="50" cy="50" r="8" fill="${farbe}"/>`,
+    hexe: `<path d="M38 36 h24 M42 36 v8 Q30 54 38 68 h24 Q70 54 58 44 v-8" fill="none" stroke="${farbe}" stroke-width="3"/><path d="M36 58 h28" stroke="${farbe}" stroke-width="3"/>`,
+    jaeger: `<circle cx="50" cy="50" r="18" fill="none" stroke="${farbe}" stroke-width="3"/><path d="M50 26 v14 M50 60 v14 M26 50 h14 M60 50 h14" stroke="${farbe}" stroke-width="3"/>`,
+    amor: `<path d="M50 70 C22 52 30 30 50 42 C70 30 78 52 50 70 Z" fill="${farbe}"/><path d="M28 72 L72 28 M64 28 h8 v8" stroke="var(--mond)" stroke-width="2.5" fill="none"/>`,
+    beschuetzer: `<path d="M50 28 L70 36 V50 Q70 64 50 72 Q30 64 30 50 V36 Z" fill="none" stroke="${farbe}" stroke-width="3"/><path d="M50 38 V62" stroke="${farbe}" stroke-width="3"/>`
+  };
+  return `<svg class="sigel" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="${farbe}" stroke-opacity="0.35" stroke-width="1.5"/><circle cx="50" cy="50" r="40" fill="none" stroke="${farbe}" stroke-opacity="0.18" stroke-width="1"/>${motive[rolle.id]}</svg>`;
+}
+function qrSvg(text) {
+  if (typeof qrcode !== "function") return null;
+  const qr = qrcode(0, "M"); qr.addData(text); qr.make();
+  const n = qr.getModuleCount(); let d = "";
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  return `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="QR-Code"><path d="${d}" fill="var(--tinte)"/></svg>`;
+}
+
+/* ---------- Moderator: Ansichten ---------- */
+function kopf() {
+  const hatSpiel = !!zustand.spiel;
+  const tab = (id, text, aus) => `<button role="tab" data-tab="${id}" aria-selected="${zustand.ansicht === id}" ${aus ? "disabled" : ""}>${text}</button>`;
+  return `<header class="kopf"><div class="marke">${mondSvg("var(--mond)")}<h1>Werwolf</h1></div><span class="label">Spielleitung</span></header>
+  <nav class="tabs" role="tablist">${tab("rollen", "Rollen")}${tab("verteilen", "Verteilen", !hatSpiel)}${tab("leitung", "Spiel", !hatSpiel)}</nav>`;
+}
+
+function ansichtRollen() {
+  const n = zustand.spieler, s = summe(), w = zustand.zahl.werwolf;
+  let fehler = "";
+  if (s !== n) fehler = s < n ? `Es fehlen noch ${n - s} Rollen.` : `Das sind ${s - n} Rollen zu viel.`;
+  else if (w < 1) fehler = "Ohne Werwolf gibt es kein Spiel.";
+  else if (w >= n - w) fehler = "Zu viele Werwölfe: Das Dorf hätte keine Chance.";
+  const zeilen = ROLLEN.map(r => `
+    <div class="rolle-zeile">
+      <span class="punkt ${r.team === "wolf" ? "wolf" : ""}"></span>
+      <div class="text"><div class="name">${r.name}</div><div class="kurz">${r.kurz}</div></div>
+      <div class="stepper"><button data-minus="${r.id}" aria-label="${r.name} weniger" ${zustand.zahl[r.id] <= 0 ? "disabled" : ""}>−</button><output>${zustand.zahl[r.id]}</output><button data-plus="${r.id}" aria-label="${r.name} mehr">+</button></div>
+    </div>`).join("");
+  const laeuft = zustand.spiel ? `<p class="hinweis">Ein Spiel läuft bereits. „Rollen mischen“ startet eine neue Verteilung.</p>` : "";
+  return `${kopf()}
+  <section class="feld">
+    <div class="spielerzahl"><div><span class="label">Mitspieler</span><br><strong>${n} Personen</strong></div>
+      <div class="stepper"><button data-spieler="-1" aria-label="Weniger Spieler" ${n <= 4 ? "disabled" : ""}>−</button><output>${n}</output><button data-spieler="1" aria-label="Mehr Spieler" ${n >= 24 ? "disabled" : ""}>+</button></div></div>
+    <p class="hinweis">Du als Moderator zählst nicht mit. Die Rollen passen sich automatisch an, du kannst sie danach frei ändern.</p>
+  </section>
+  <section class="feld">
+    <span class="label">Rollen im Spiel</span>
+    <div class="rollen">${zeilen}</div>
+    <div class="summe"><span>${s} von ${n} Rollen vergeben</span><button class="knopf leise" data-aktion="empfehlung">Vorschlag laden</button></div>
+    ${fehler ? `<p class="fehler">${fehler}</p>` : ""}
+  </section>
+  ${laeuft}
+  <button class="knopf haupt" data-aktion="mischen" ${fehler ? "disabled" : ""}>Rollen mischen und verteilen</button>`;
+}
+
+function ansichtVerteilen() {
+  const sp = zustand.spiel, n = sp.sitze.length, i = sp.aktuell;
+  const fertig = i >= n;
+  const punkte = sp.sitze.map((_, k) => `<span class="${k < i ? "fertig" : k === i ? "jetzt" : ""}"></span>`).join("");
+  if (fertig) {
+    return `${kopf()}
+    <section class="feld verteil">
+      <span class="label">Spiel ${spielName(sp.gid)}</span>
+      <h2>Alle ${n} Rollen sind verteilt</h2>
+      <div class="fortschritt">${punkte}</div>
+      <p class="hinweis">Lege dein Handy weg, lass alle die Augen schließen und beginne die erste Nacht.</p>
+      <div class="reihe" style="width:100%"><button class="knopf" data-aktion="zurueck">Letzten Code nochmal zeigen</button><button class="knopf haupt" data-tab="leitung">Zur Spielleitung</button></div>
+    </section>`;
+  }
+  const code = kodieren(sp.gid, i + 1, sp.sitze[i].rolle);
+  const link = linkFuer(code);
+  const svg = qrSvg(link);
+  const rolle = ROLLEN[sp.sitze[i].rolle];
+  return `${kopf()}
+  <section class="feld verteil">
+    <span class="label">Spiel ${spielName(sp.gid)} · Spieler ${i + 1} von ${n}</span>
+    <h2>Spieler ${i + 1}, scanne den Code</h2>
+    <div class="qr-karte">${svg || `<p style="color:var(--tinte);padding:1rem">Der QR-Code konnte nicht erzeugt werden. Teile stattdessen den Link unten.</p>`}</div>
+    <div class="fortschritt" aria-label="${i} von ${n} verteilt">${punkte}</div>
+    <p class="hinweis">Mit der Handykamera scannen. Sobald die Rolle angezeigt wird, tippst du auf „Nächster Spieler“.</p>
+    <div class="reihe" style="width:100%">
+      <button class="knopf" data-aktion="zurueck" ${i === 0 ? "disabled" : ""}>Zurück</button>
+      <button class="knopf haupt" data-aktion="weiter">${i + 1 === n ? "Fertig" : "Nächster Spieler"}</button>
+    </div>
+    <p class="spickzettel">${sp.spicken ? `Diese Karte: <strong>${rolle.name}</strong> · <button class="knopf leise" style="padding:0.2rem 0.5rem" data-aktion="spicken">verbergen</button>` : `<button class="knopf leise" style="padding:0.3rem 0.6rem" data-aktion="spicken">Rolle dieser Karte anzeigen</button>`}</p>
+    <p class="link-text">${esc(link)} <button class="knopf leise" style="padding:0.2rem 0.5rem" data-kopieren="${esc(link)}">Link kopieren</button></p>
+  </section>`;
+}
+
+function ablaufSchritte() {
+  const im = id => zustand.spiel.sitze.some(s => ROLLEN[s.rolle].id === id && !s.tot);
+  const nacht1 = zustand.nacht1;
+  const s = [];
+  s.push(["Alle schlafen ein", "„Es wird Nacht im Dorf. Alle schließen die Augen.“"]);
+  if (nacht1 && im("amor")) {
+    s.push(["Amor", "„Amor erwacht und zeigt auf zwei Verliebte.“ Danach: „Amor schläft wieder ein.“"]);
+    s.push(["Die Verliebten", "Tippe beide an. „Die Verliebten erwachen, sehen sich an und schlafen wieder ein.“"]);
+  }
+  if (im("beschuetzer")) s.push(["Beschützer", "„Der Beschützer erwacht und zeigt, wen er heute Nacht beschützt.“ Merke: nicht dieselbe Person wie letzte Nacht."]);
+  if (im("seherin")) s.push(["Seherin", "„Die Seherin erwacht und zeigt auf eine Person.“ Daumen runter für Werwolf, hoch für keinen."]);
+  s.push(["Werwölfe", "„Die Werwölfe erwachen, erkennen sich und einigen sich auf ein Opfer.“ Achte auf Einstimmigkeit."]);
+  if (im("hexe")) s.push(["Hexe", "Zeige der Hexe das Opfer. „Willst du es heilen? Willst du jemanden vergiften?“ Verbrauchte Tränke merken."]);
+  s.push(["Das Dorf erwacht", "Verkünde, wer gestorben ist, und die Rolle. Stirbt ein Verliebter, stirbt der Partner mit." + (im("jaeger") ? " Ist es der Jäger, schießt er jetzt." : "")]);
+  s.push(["Diskussion und Abstimmung", "Wer die meisten Stimmen bekommt, scheidet aus." + (im("jaeger") ? " Trifft es den Jäger, schießt er sofort." : "")]);
+  return s.map(([t, sag]) => `<li><div><b>${t}</b><span class="sag">${sag}</span></div></li>`).join("");
+}
+
+function ansichtLeitung() {
+  const sp = zustand.spiel;
+  const leben = sp.sitze.filter(s => !s.tot);
+  const woelfe = leben.filter(s => ROLLEN[s.rolle].team === "wolf").length;
+  const dorf = leben.length - woelfe;
+  let ende = "";
+  if (woelfe === 0) ende = "Alle Werwölfe sind ausgeschieden. Das Dorf gewinnt.";
+  else if (dorf === 0) ende = "Das Dorf ist ausgelöscht. Die Werwölfe gewinnen.";
+  const sitze = sp.sitze.map((s, k) => {
+    const r = ROLLEN[s.rolle];
+    return `<div class="sitz ${s.tot ? "tot" : ""}"><span class="nr">${k + 1}</span>
+      <input id="name-${k}" data-name="${k}" value="${esc(s.name)}" placeholder="Name von Spieler ${k + 1}" autocomplete="off">
+      <span class="chip ${r.team === "wolf" ? "wolf" : ""}">${r.name}</span>
+      <button class="lebt" data-tot="${k}" aria-pressed="${s.tot}">${s.tot ? "raus" : "lebt"}</button></div>`;
+  }).join("");
+  const neu = zustand.neuBestaetigen
+    ? `<div class="bestaetigen"><p>Spiel wirklich beenden? Die Verteilung und alle Namen gehen verloren.</p><div class="reihe"><button class="knopf" data-aktion="neu-nein">Abbrechen</button><button class="knopf gefahr" data-aktion="neu-ja">Spiel beenden</button></div></div>`
+    : `<button class="knopf gefahr" data-aktion="neu">Spiel beenden</button>`;
+  return `${kopf()}
+  <section class="lage"><div class="wolf"><b>${woelfe}</b><span class="label">Werwölfe</span></div><div class="dorf"><b>${dorf}</b><span class="label">Dorf</span></div><div><b>${sp.sitze.length - leben.length}</b><span class="label">Raus</span></div></section>
+  ${ende ? `<p class="feld" style="font:400 1.3rem/1.3 var(--f-titel);color:var(--gold)">${ende}</p>` : ""}
+  <section class="feld">
+    <div class="summe"><span class="label">Ablauf der Nacht</span>
+      <div class="segment"><button data-nacht="1" aria-pressed="${zustand.nacht1}">Nacht 1</button><button data-nacht="0" aria-pressed="${!zustand.nacht1}">Folgenächte</button></div></div>
+    <ol class="ablauf">${ablaufSchritte()}</ol>
+  </section>
+  <section class="feld">
+    <span class="label">Spieler · Spiel ${spielName(sp.gid)}</span>
+    <div>${sitze}</div>
+    <p class="hinweis">Die Nummer ist die Reihenfolge beim Scannen. Trag die Namen ein, damit du nachts nicht durcheinanderkommst.</p>
+  </section>
+  ${neu}`;
+}
+
+function zeichneModerator() {
+  if (!zustand.spiel && zustand.ansicht !== "rollen") zustand.ansicht = "rollen";
+  const html = zustand.ansicht === "verteilen" ? ansichtVerteilen() : zustand.ansicht === "leitung" ? ansichtLeitung() : ansichtRollen();
+  app.innerHTML = html;
+  sichern();
+}
+
+app.addEventListener("click", ev => {
+  if (!zustand) return;
+  const b = ev.target.closest("button"); if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.tab) { zustand.ansicht = d.tab; zustand.neuBestaetigen = false; }
+  else if (d.spieler) { zustand.spieler = Math.max(4, Math.min(24, zustand.spieler + Number(d.spieler))); zustand.zahl = empfehlung(zustand.spieler); }
+  else if (d.plus) zustand.zahl[d.plus]++;
+  else if (d.minus) zustand.zahl[d.minus] = Math.max(0, zustand.zahl[d.minus] - 1);
+  else if (d.nacht) zustand.nacht1 = d.nacht === "1";
+  else if (d.tot) { const s = zustand.spiel.sitze[Number(d.tot)]; s.tot = !s.tot; }
+  else if (d.kopieren) {
+    const text = d.kopieren;
+    navigator.clipboard?.writeText(text).then(() => { b.textContent = "Kopiert"; }, () => { b.textContent = "Bitte markieren"; });
+    return;
+  }
+  else switch (d.aktion) {
+    case "empfehlung": zustand.zahl = empfehlung(zustand.spieler); break;
+    case "mischen": spielStarten(); break;
+    case "weiter": zustand.spiel.aktuell++; zustand.spiel.spicken = false; break;
+    case "zurueck": zustand.spiel.aktuell = Math.max(0, zustand.spiel.aktuell - 1); zustand.spiel.spicken = false; break;
+    case "spicken": zustand.spiel.spicken = !zustand.spiel.spicken; break;
+    case "neu": zustand.neuBestaetigen = true; break;
+    case "neu-nein": zustand.neuBestaetigen = false; break;
+    case "neu-ja": { const n = zustand.spieler; zustand = neuerZustand(); zustand.spieler = n; zustand.zahl = empfehlung(n); break; }
+    default: return;
+  }
+  zeichneModerator();
+});
+app.addEventListener("input", ev => {
+  const k = ev.target.dataset?.name;
+  if (k !== undefined && zustand?.spiel) { zustand.spiel.sitze[Number(k)].name = ev.target.value; sichern(); }
+});
+
+/* ---------- Spieler-Ansicht ---------- */
+function zeichneSpieler(info, offen) {
+  const r = info.rolle, wolf = r.team === "wolf";
+  const meta = `<div class="meta"><span>Spiel ${spielName(info.gid)}</span><span>Spieler ${info.platz}</span></div>`;
+  if (!offen) {
+    app.innerHTML = `<div class="spieler wrap" style="padding:0">${meta}
+      <button class="verdeckt" id="aufdecken">${mondSvg("var(--mond-dim)")}<span class="rollenname">Deine Rolle</span><span class="hinweis">Halte das Display verdeckt und tippe, um deine Rolle zu sehen.</span></button></div>`;
+    document.getElementById("aufdecken").onclick = () => zeichneSpieler(info, true);
+    return;
+  }
+  const liste = a => `<ul>${a.map(x => `<li>${x}</li>`).join("")}</ul>`;
+  app.innerHTML = `<div class="spieler ${wolf ? "wolfseite" : ""}" style="display:flex;flex-direction:column;gap:1.25rem">${meta}
+    <article class="karte ${wolf ? "wolf" : "dorf"}">
+      <span class="team">${r.teamName}</span>
+      ${sigelSvg(r)}
+      <h1 class="rollenname">${r.name}</h1>
+      <p class="leitsatz">${r.leitsatz}</p>
+    </article>
+    <div class="abschnitte">
+      <section class="abschnitt feld"><h3>Das tust du</h3>${liste(r.aufgabe)}</section>
+      <section class="abschnitt feld"><h3>Darauf musst du achten</h3>${liste(r.achten)}</section>
+      <section class="abschnitt feld"><h3>So gewinnst du</h3><p>${r.sieg}</p></section>
+      <section class="abschnitt feld"><h3>Regeln für alle</h3>${liste(FUER_ALLE)}</section>
+    </div>
+    <button class="knopf" id="verdecken">Rolle verdecken</button>
+  </div>`;
+  document.getElementById("verdecken").onclick = () => { zeichneSpieler(info, false); scrollTo(0, 0); };
+}
+
+/* ---------- Start ---------- */
+let wachHalten = null;
+function wachbleiben() {
+  try { navigator.wakeLock?.request("screen").then(l => { wachHalten = l; }, () => {}); } catch (e) {}
+}
+function start(daten) {
+  const info = dekodieren(location.hash.slice(1));
+  if (info) { zeichneSpieler(info, false); return; }
+  zustand = daten && daten.zahl ? Object.assign(neuerZustand(), daten) : laden();
+  zeichneModerator();
+  wachbleiben();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") wachbleiben(); });
+}
+window.addEventListener("hashchange", () => start(zustand || {}));
+window.claude?.hot?.snapshot?.(() => zustand);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
