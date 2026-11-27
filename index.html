@@ -93,6 +93,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .rolle-zeile .kurz { color: var(--mond-dim); font-size: 0.9rem; }
 .punkt { width: 0.65rem; height: 0.65rem; border-radius: 50%; flex: none; background: var(--gold); }
 .punkt.wolf { background: var(--blut); }
+.namen { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: 0.35rem 1rem; }
+.name-zeile { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.name-zeile .nr { width: 1.4rem; color: var(--mond-dim); font-variant-numeric: tabular-nums; flex: none; }
+.name-zeile input { flex: 1; min-width: 0; background: none; border: 0; border-bottom: 1px dashed var(--linie); color: var(--mond); font: inherit; padding: 0.4rem 0; }
 .summe { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-variant-numeric: tabular-nums; }
 
 /* Verteilen */
@@ -329,12 +333,18 @@ function empfehlung(n) {
   return z;
 }
 function neuerZustand() {
-  return { ansicht: "rollen", spieler: 8, zahl: empfehlung(8), spiel: null, nacht1: true, neuBestaetigen: false };
+  return { ansicht: "rollen", spieler: 8, zahl: empfehlung(8), namen: Array(8).fill(""), spiel: null, nacht1: true, neuBestaetigen: false };
+}
+function namenAnpassen(z) {
+  const alt = Array.isArray(z.namen) ? z.namen : [];
+  z.namen = Array.from({ length: z.spieler }, (_, k) => alt[k] || "");
+  return z;
 }
 function laden() {
-  try { const s = JSON.parse(localStorage.getItem(SPEICHER)); if (s && s.zahl) return Object.assign(neuerZustand(), s, { neuBestaetigen: false }); } catch (e) {}
+  try { const s = JSON.parse(localStorage.getItem(SPEICHER)); if (s && s.zahl) return namenAnpassen(Object.assign(neuerZustand(), s, { neuBestaetigen: false })); } catch (e) {}
   return neuerZustand();
 }
+const anzeigeName = (name, k) => (name || "").trim() || `Spieler ${k + 1}`;
 function sichern() { try { localStorage.setItem(SPEICHER, JSON.stringify(zustand)); } catch (e) {} }
 
 let zustand;
@@ -342,14 +352,23 @@ const app = document.getElementById("app");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const summe = () => Object.values(zustand.zahl).reduce((a, b) => a + b, 0);
 
-function zufall(n) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+/* Gleichverteilter Zufall aus dem Kryptografie-Generator des Browsers (ohne Modulo-Verzerrung). */
+function zufall(n) {
+  const a = new Uint32Array(1), grenze = Math.floor(0x100000000 / n) * n;
+  do { crypto.getRandomValues(a); } while (a[0] >= grenze);
+  return a[0] % n;
+}
+function mischen(liste) {
+  for (let i = liste.length - 1; i > 0; i--) { const j = zufall(i + 1); [liste[i], liste[j]] = [liste[j], liste[i]]; }
+  return liste;
+}
 function spielStarten() {
   const stapel = [];
   ROLLEN.forEach((r, i) => { for (let k = 0; k < zustand.zahl[r.id]; k++) stapel.push(i); });
-  for (let i = stapel.length - 1; i > 0; i--) { const j = zufall(i + 1); [stapel[i], stapel[j]] = [stapel[j], stapel[i]]; }
+  mischen(stapel);
   zustand.spiel = {
     gid: zufall(1296),
-    sitze: stapel.map(i => ({ rolle: i, name: "", tot: false })),
+    sitze: stapel.map((i, k) => ({ rolle: i, name: anzeigeName(zustand.namen[k], k), tot: false })),
     aktuell: 0,
     spicken: false
   };
@@ -402,11 +421,19 @@ function ansichtRollen() {
       <div class="stepper"><button data-minus="${r.id}" aria-label="${r.name} weniger" ${zustand.zahl[r.id] <= 0 ? "disabled" : ""}>−</button><output>${zustand.zahl[r.id]}</output><button data-plus="${r.id}" aria-label="${r.name} mehr">+</button></div>
     </div>`).join("");
   const laeuft = zustand.spiel ? `<p class="hinweis">Ein Spiel läuft bereits. „Rollen mischen“ startet eine neue Verteilung.</p>` : "";
+  const namen = zustand.namen.map((name, k) => `
+    <label class="name-zeile" for="setup-name-${k}"><span class="nr">${k + 1}</span>
+      <input id="setup-name-${k}" data-setupname="${k}" value="${esc(name)}" placeholder="Spieler ${k + 1}" autocomplete="off" enterkeyhint="next"></label>`).join("");
   return `${kopf()}
   <section class="feld">
     <div class="spielerzahl"><div><span class="label">Mitspieler</span><br><strong>${n} Personen</strong></div>
       <div class="stepper"><button data-spieler="-1" aria-label="Weniger Spieler" ${n <= 4 ? "disabled" : ""}>−</button><output>${n}</output><button data-spieler="1" aria-label="Mehr Spieler" ${n >= 24 ? "disabled" : ""}>+</button></div></div>
     <p class="hinweis">Du als Moderator zählst nicht mit. Die Rollen passen sich automatisch an, du kannst sie danach frei ändern.</p>
+  </section>
+  <section class="feld">
+    <span class="label">Namen in Scan-Reihenfolge</span>
+    <div class="namen">${namen}</div>
+    <p class="hinweis">In dieser Reihenfolge scannen die Spieler später den QR-Code. Welche Rolle jemand bekommt, entscheidet der Zufall bei jedem Mischen neu.</p>
   </section>
   <section class="feld">
     <span class="label">Rollen im Spiel</span>
@@ -439,7 +466,7 @@ function ansichtVerteilen() {
   return `${kopf()}
   <section class="feld verteil">
     <span class="label">Spiel ${spielName(sp.gid)} · Spieler ${i + 1} von ${n}</span>
-    <h2>Spieler ${i + 1}, scanne den Code</h2>
+    <h2>${esc(sp.sitze[i].name)}, scanne den Code</h2>
     <div class="qr-karte">${svg || `<p style="color:var(--tinte);padding:1rem">Der QR-Code konnte nicht erzeugt werden. Teile stattdessen den Link unten.</p>`}</div>
     <div class="fortschritt" aria-label="${i} von ${n} verteilt">${punkte}</div>
     <p class="hinweis">Mit der Handykamera scannen. Sobald die Rolle angezeigt wird, tippst du auf „Nächster Spieler“.</p>
@@ -516,7 +543,7 @@ app.addEventListener("click", ev => {
   const b = ev.target.closest("button"); if (!b || b.disabled) return;
   const d = b.dataset;
   if (d.tab) { zustand.ansicht = d.tab; zustand.neuBestaetigen = false; }
-  else if (d.spieler) { zustand.spieler = Math.max(4, Math.min(24, zustand.spieler + Number(d.spieler))); zustand.zahl = empfehlung(zustand.spieler); }
+  else if (d.spieler) { zustand.spieler = Math.max(4, Math.min(24, zustand.spieler + Number(d.spieler))); zustand.zahl = empfehlung(zustand.spieler); namenAnpassen(zustand); }
   else if (d.plus) zustand.zahl[d.plus]++;
   else if (d.minus) zustand.zahl[d.minus] = Math.max(0, zustand.zahl[d.minus] - 1);
   else if (d.nacht) zustand.nacht1 = d.nacht === "1";
@@ -534,12 +561,14 @@ app.addEventListener("click", ev => {
     case "spicken": zustand.spiel.spicken = !zustand.spiel.spicken; break;
     case "neu": zustand.neuBestaetigen = true; break;
     case "neu-nein": zustand.neuBestaetigen = false; break;
-    case "neu-ja": { const n = zustand.spieler; zustand = neuerZustand(); zustand.spieler = n; zustand.zahl = empfehlung(n); break; }
+    case "neu-ja": { const { spieler, zahl, namen } = zustand; zustand = neuerZustand(); Object.assign(zustand, { spieler, zahl, namen }); break; }
     default: return;
   }
   zeichneModerator();
 });
 app.addEventListener("input", ev => {
+  const sn = ev.target.dataset?.setupname;
+  if (sn !== undefined && zustand) { zustand.namen[Number(sn)] = ev.target.value; sichern(); return; }
   const k = ev.target.dataset?.name;
   if (k !== undefined && zustand?.spiel) { zustand.spiel.sitze[Number(k)].name = ev.target.value; sichern(); }
 });
@@ -581,7 +610,7 @@ function wachbleiben() {
 function start(daten) {
   const info = dekodieren(location.hash.slice(1));
   if (info) { zeichneSpieler(info, false); return; }
-  zustand = daten && daten.zahl ? Object.assign(neuerZustand(), daten) : laden();
+  zustand = daten && daten.zahl ? namenAnpassen(Object.assign(neuerZustand(), daten)) : laden();
   zeichneModerator();
   wachbleiben();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") wachbleiben(); });
