@@ -147,8 +147,8 @@ input::placeholder { color: #7f8a82; }
 .qr-karte { background: #fff; padding: 12px; width: min(100%, 21rem); aspect-ratio: 1; }
 .qr-karte svg { display: block; width: 100%; height: 100%; }
 .fortschritt { display: flex; gap: 3px; width: min(100%, 21rem); }
-.fortschritt span { flex: 1; height: 6px; background: var(--linie); transition: background-color 0.3s; }
-.fortschritt span.fertig { background: var(--gelb); }
+.fortschritt span { position: relative; flex: 1; height: 6px; background: var(--linie); }
+.fortschritt span.fertig::after { content: ""; position: absolute; inset: 0; background: var(--gelb); transform-origin: left center; }
 .fortschritt span.jetzt { background: var(--papier); }
 .spickzettel { font-size: 0.95rem; color: var(--papier-dim); }
 .spickzettel strong { color: var(--papier); }
@@ -227,15 +227,52 @@ input::placeholder { color: #7f8a82; }
 .puls { animation: tick 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
 .qr-karte.vor, .verteil h2.vor { animation: vonRechts 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .qr-karte.rueck, .verteil h2.rueck { animation: vonLinks 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.sitz::after { transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
 .ablauf.neu li { animation: hoch 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 35ms); }
 .verdeckt.dreht { transform-origin: top center; animation: wegklappen 0.22s ease-in forwards; }
+.verdeckt.kommt { transform-origin: top center; animation: herklappen 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .karte .schild { transform-origin: top center; animation: herklappen 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .sigel .zug { stroke-dasharray: 1; stroke-dashoffset: 1; animation: zeichnen 0.9s cubic-bezier(0.6, 0, 0.3, 1) 0.3s forwards; }
 .spieler .abschnitte.auftritt > * { animation-delay: calc(0.35s + var(--i, 0) * 60ms); }
 
+/* Ortsausgang (Signatur): Die Zeile wird neu gezeichnet, darum Keyframes statt Transition.
+   Der Strich läuft von links ein, der Knopf wird rot gestempelt; beim Wiederbeleben zieht der Strich nach rechts ab. */
+@keyframes streichen { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes abziehen { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes stempel { 0% { transform: scale(1.18); background: transparent; color: var(--rot); } 45% { transform: scale(0.96); } 100% { transform: none; } }
+@keyframes verblassen { from { color: var(--papier); } }
+.sitz.faellt::after { animation: streichen 0.42s cubic-bezier(0.65, 0, 0.35, 1) both; }
+.sitz.faellt .lebt { animation: stempel 0.3s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both; }
+.sitz.faellt input, .sitz.faellt .nr { animation: verblassen 0.4s ease-out 0.2s both; }
+.sitz.erwacht::after { transform-origin: right center; animation: abziehen 0.26s cubic-bezier(0.55, 0, 1, 0.45) both; }
+
+/* Aushang: Die Bekanntmachung wird von oben nach unten angeschlagen. */
+@keyframes anschlagen { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+.bekanntmachung, .lage { scroll-margin-top: 0.5rem; }
+.bekanntmachung.rein { animation: anschlagen 0.6s cubic-bezier(0.65, 0, 0.35, 1) both; }
+/* Lag die Meldung außerhalb des Bildschirms, wird erst gescrollt, dann angeschlagen. */
+.bekanntmachung.rein.spaet { animation-delay: 0.8s; }
+
+/* Weiterreichen: Das eben erledigte Segment füllt sich; am Ende läuft eine Welle durch alle. */
+@keyframes fuellen { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.fortschritt span.neu::after { animation: fuellen 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.fortschritt.welle span::after { animation: fuellen 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(0.15s + var(--i, 0) * min(30ms, 600ms / var(--n, 20))); }
+.spickzettel strong.rein { animation-duration: 0.2s; }
+
+/* Reduzierte Bewegung: keine Wege, nur Blenden. Zustände (Strich, Stempel, Aushang) bleiben sichtbar. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  @keyframes hoch { from { opacity: 0; } }
+  @keyframes tick { from { opacity: 0.4; } }
+  @keyframes vonRechts { from { opacity: 0; } }
+  @keyframes vonLinks { from { opacity: 0; } }
+  @keyframes herklappen { from { opacity: 0; } }
+  @keyframes streichen { from { opacity: 0; } }
+  @keyframes abziehen { to { opacity: 0; } }
+  @keyframes stempel { from { opacity: 0.4; } }
+  @keyframes anschlagen { from { opacity: 0; } }
+  @keyframes fuellen { from { opacity: 0; } }
+  .auftritt > *, .ablauf.neu li, .fortschritt.welle span::after, .bekanntmachung.rein.spaet { animation-delay: 0s !important; }
+  .sigel .zug { animation: none; stroke-dashoffset: 0; }
+  .tab-strich { transition: none; }
 }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
@@ -539,12 +576,12 @@ function ansichtVerteilen() {
   const fertig = i >= n;
   const punkte = sp.sitze.map((_, k) => `<span class="${k < i ? "fertig" : k === i ? "jetzt" : ""}"></span>`).join("");
   if (fertig) {
-    const welle = sp.sitze.map(() => `<span class="fertig"></span>`).join("");
+    const welle = sp.sitze.map((_, k) => `<span class="fertig" style="--i:${k}"></span>`).join("");
     return `
     <section class="abschnitt verteil">
       <p class="aktenzeichen">Spiel <b>${spielName(sp.gid)}</b></p>
       <h2>Alle ${n} Rollen sind verteilt</h2>
-      <div class="fortschritt">${welle}</div>
+      <div class="fortschritt welle" style="--n:${n}">${welle}</div>
       <p class="hinweis">Lege dein Handy weg, lass alle die Augen schließen und beginne die erste Nacht.</p>
       <div class="reihe"><button class="knopf" data-aktion="zurueck">Letzten Code nochmal zeigen</button><button class="knopf haupt" data-tab="leitung">Zur Spielleitung</button></div>
     </section>`;
@@ -564,7 +601,7 @@ function ansichtVerteilen() {
       <button class="knopf" data-aktion="zurueck" ${i === 0 ? "disabled" : ""}>Zurück</button>
       <button class="knopf haupt" data-aktion="weiter">${i + 1 === n ? "Fertig" : "Nächster Spieler"}</button>
     </div>
-    <p class="spickzettel">${sp.spicken ? `Diese Karte: <strong>${rolle.name}</strong> · <button class="knopf klein" data-aktion="spicken">verbergen</button>` : `<button class="knopf klein" data-aktion="spicken">Rolle dieser Karte anzeigen</button>`}</p>
+    <p class="spickzettel">${sp.spicken ? `Diese Karte: <strong data-erscheint="spick">${rolle.name}</strong> · <button class="knopf klein" data-aktion="spicken">verbergen</button>` : `<button class="knopf klein" data-aktion="spicken">Rolle dieser Karte anzeigen</button>`}</p>
     <p class="link-text"><span>${esc(link)}</span><button class="knopf klein" data-kopieren="${esc(link)}">Link kopieren</button></p>
   </section>`;
 }
@@ -655,9 +692,17 @@ function effekteAnwenden(inhalt, gleich) {
     if (gleich && !(k in letzteWerte)) el.classList.add("rein");
   });
   letzteWerte = neu;
+  const aushang = inhalt.querySelector(".bekanntmachung.rein");
+  if (aushang && aushang.getBoundingClientRect().top < 0) {
+    const weich = bewegung();
+    if (weich) aushang.classList.add("spaet");
+    const ziel = inhalt.querySelector(".lage") || aushang;
+    setTimeout(() => ziel.scrollIntoView({ behavior: weich ? "smooth" : "auto", block: "start" }), weich ? 400 : 0);
+  }
   const e = effekt; effekt = null;
   if (!e) return;
   if (e.qr) inhalt.querySelectorAll(".qr-karte, .verteil h2").forEach(el => el.classList.add(e.qr));
+  if (e.qr === "vor") inhalt.querySelectorAll(".fortschritt:not(.welle) span")[zustand.spiel.aktuell - 1]?.classList.add("neu");
   if (e.sitz !== undefined) inhalt.querySelector(`[data-sitz="${e.sitz}"]`)?.classList.add(e.tot ? "faellt" : "erwacht");
   if (e.ablauf) inhalt.querySelector(".ablauf")?.classList.add("neu");
   if (e.namenAb !== undefined && gleich) inhalt.querySelectorAll(".name-zeile").forEach((el, k) => { if (k >= e.namenAb) el.classList.add("rein"); });
@@ -699,7 +744,7 @@ app.addEventListener("input", ev => {
 });
 
 /* ---------- Spieler-Ansicht ---------- */
-function zeichneSpieler(info, offen) {
+function zeichneSpieler(info, offen, zurueck = false) {
   const r = info.rolle, wolf = r.team === "wolf";
   const meta = `<div class="meta"><span>Spiel ${spielName(info.gid)}</span><span>Spieler ${info.platz}</span></div>`;
   letzteAnsicht = null;
@@ -707,6 +752,7 @@ function zeichneSpieler(info, offen) {
     app.innerHTML = `<div class="spieler">${meta}
       <button class="verdeckt" id="aufdecken">${mondSvg("var(--papier)")}<span class="gross">Deine Rolle</span><span class="hinweis">Halte das Display verdeckt und tippe, um deine Rolle zu sehen.</span><span class="tippen">Tippen zum Aufdecken</span></button></div>`;
     const knopf = document.getElementById("aufdecken");
+    if (zurueck) knopf.classList.add("kommt");
     knopf.onclick = () => {
       if (!bewegung()) { zeichneSpieler(info, true); return; }
       if (knopf.classList.contains("dreht")) return;
@@ -729,7 +775,7 @@ function zeichneSpieler(info, offen) {
     </div>
     <button class="knopf" id="verdecken">Rolle verdecken</button>
   </div>`;
-  document.getElementById("verdecken").onclick = () => { zeichneSpieler(info, false); scrollTo(0, 0); };
+  document.getElementById("verdecken").onclick = () => { zeichneSpieler(info, false, true); scrollTo(0, 0); };
 }
 
 /* ---------- Start ---------- */

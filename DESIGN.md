@@ -124,10 +124,15 @@ Drei flache Tabs in Großbuchstaben über einer Linie; ein 4px gelber Strich gle
 Namensfelder ohne Kasten: nur eine 1,5px Unterlinie, die beim Fokus gelb wird. Stepper als eckige Kästen mit Trennlinien.
 
 ### Ortsausgang-Strich (Signatur)
-Wer ausscheidet, bekommt einen 3px roten Balken quer über Name und Rolle, der von links einläuft (0,32s, ease-out). Der „lebt/raus“-Knopf kehrt sich rot um.
+Wer ausscheidet, bekommt einen 3px roten Balken quer über Name und Rolle, der von links einläuft (0,42s, Keyframes, weil die Zeile neu gezeichnet wird). Danach wird der „lebt/raus“-Knopf rot gestempelt (kurz übergroß, dann gesetzt), Name und Nummer verblassen. Wird jemand zurückgeholt, zieht der Strich schnell nach rechts ab (0,26s).
 
 ### Bekanntmachung
-Spielende als gelbes (Dorf) oder rotes (Werwölfe) Schild mit schwarzer Innenlinie und der Meldung in Großbuchstaben.
+Spielende als gelbes (Dorf) oder rotes (Werwölfe) Schild mit schwarzer Innenlinie und der Meldung in Großbuchstaben. Erscheint wie ein Aushang: per clip-path von oben nach unten angeschlagen (0,6s). Fällt der Sieg durch einen Strich unten in der Spielerliste, läuft erst der Strich, dann scrollt die Seite zur Lage-Zeile, dann wird angeschlagen (Verzögerung 0,8s).
+
+### Bewegung
+- Verteilen: Der Code gleitet in Blätterrichtung herein, das eben erledigte Fortschrittssegment füllt sich gelb von links; sind alle verteilt, läuft eine gelbe Welle durch die Segmente (Gesamtverzögerung max. 0,6s).
+- Spielerkarte: Aufdecken klappt nach oben weg und das Schild klappt herunter; Verdecken klappt die verdeckte Karte wieder herunter.
+- Reduzierte Bewegung: Alle Keyframes werden zu reinen Blenden umdefiniert. Strich, Stempel und Aushang bleiben als Zustandswechsel sichtbar, nur ohne Weg.
 
 ### Spielerkarte
 Verdeckt: Feld mit Linienrand, Mond, „Deine Rolle“, gelbes Tipp-Schild; Aufdecken klappt nach oben weg. Offen: Rollenname als Ortsschild, Team als Unterzeile, Sigel als Strichzeichnung in Papier, dann linierte Abschnitte mit gelben Titeln und quadratischen Aufzählungszeichen.
