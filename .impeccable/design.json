@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T00:00:00Z",
+  "title": "Design System: Werwolf",
+  "extensions": {
+    "colorMeta": {
+      "ortsschild-gelb": { "role": "primary", "displayName": "Ortsschild-Gelb", "canonical": "#f2c500" },
+      "stempel-rot": { "role": "secondary", "displayName": "Stempel-Rot", "canonical": "#ef5a4c" },
+      "dorf-gruen": { "role": "tertiary", "displayName": "Dorf-Grün", "canonical": "#8fc3a0" },
+      "schaukasten-gruen": { "role": "neutral", "displayName": "Schaukasten-Grün", "canonical": "#121a16" }
+    },
+    "typographyMeta": {
+      "schild": { "displayName": "Schild", "purpose": "Ortsschild im Kopf und Rollenname." },
+      "zahl": { "displayName": "Zahl", "purpose": "Mitspielerzahl und Lage-Zähler." },
+      "titel": { "displayName": "Titel", "purpose": "Abschnittsüberschriften, Tabs, Hauptknopf." }
+    },
+    "shadows": [],
+    "motion": [
+      { "name": "ease-out-expo", "value": "cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Tab-Strich, Durchstreich-Balken, Einblenden." },
+      { "name": "strike", "value": "transform 0.32s", "purpose": "Roter Balken über ausgeschiedenen Spielern." }
+    ],
+    "rules": [
+      "Keine Rundungen, keine Schatten, keine Verläufe.",
+      "Abschnitte durch Linien trennen, nicht durch Kästen.",
+      "Umkehr statt Grau für gewählte Zustände.",
+      "Spielerkarte verrät das Team nicht über Farbe."
+    ]
+  }
+}
